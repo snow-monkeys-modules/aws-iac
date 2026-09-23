@@ -125,7 +125,7 @@ Only one deployment action runs per workflow call. Job output merging (`||` betw
 |---|---|---|
 | `snow-host-url` | `snow_host_url` | Workflow inputs are snake_case |
 | `docker-compose-app` as `type` | `docker_compose_app` | Type values are snake_case |
-| `hcloud_token` | `aws_access_key_id` / `aws_secret_access_key` | This module is AWS, not Hetzner |
+| `aws_access_key` | `aws_access_key_id` / `aws_secret_access_key` | AWS secrets must use the full snake_case names |
 | `snow_name` in Snow API query | `snowName` | Snow API uses camelCase |
 | `${{ inputs.host }}` inside `run:` | `HOST: ${{ inputs.host }}` in `env:` | Prevents expression injection |
 | `snow_token` in `with:` when calling `snow-iac` | `secrets: snow_token:` on the job | Reusable workflows require secrets via `secrets:` |

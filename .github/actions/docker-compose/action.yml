@@ -49,7 +49,7 @@ inputs:
     default: 'false'
 outputs:
   address:
-    description: 'Server IP address from Hetner'
+    description: 'Server IP address from AWS'
     value: ${{ steps.make_scripts.outputs.address }}
   container_name:
     description: 'Container name returned by init.sh'

@@ -92,7 +92,7 @@ on:
         required: false
     outputs:
       server_ip:
-        description: 'Server IP address from Hetner'
+        description: 'Server IP address from AWS'
         value: ${{ jobs.implement_aws_types.outputs.server_ip }}
       address:
         description: 'Host address from docker_compose or docker_compose_app deployment'

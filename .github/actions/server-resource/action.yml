@@ -22,7 +22,7 @@ inputs:
   server_type:
     description: 'Type of the server'
     required: false
-    default: 'cx23'
+    default: 't3.micro'
   image:
     description: 'Image for the server'
     required: false
@@ -30,7 +30,7 @@ inputs:
   location:
     description: 'Location of the server'
     required: false
-    default: 'hel1'
+    default: 'us-east-1'
   destroy:
     description: 'Destroy the cluster'
     required: false
@@ -78,7 +78,7 @@ inputs:
     default: 'false'
 outputs:
   server_ip:
-    description: 'Server IP address from Hetner'
+    description: 'Server IP address from AWS'
     value: ${{ steps.create_server.outputs.server_ip }}
 
 
