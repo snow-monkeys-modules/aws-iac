@@ -16,6 +16,10 @@ inputs:
     description: 'Name of the server'
     required: false
     default: 'docker-resource'
+  git_type:
+    description: 'Git provider type'
+    required: false
+    default: 'github'
   host:
     description: 'Host of the server'
     required: false
@@ -59,6 +63,16 @@ runs:
   using: "composite"
   steps:
     - uses: actions/checkout@v4
+
+    - name: Assign TF_STATE_KEY_PREFIX
+      id: assign_tf_state_key_prefix
+      shell: bash
+      env:
+        GIT_TYPE: ${{ inputs.git_type }}
+        ACTOR_ID: ${{ github.actor_id }}
+        SHA: ${{ github.sha }}
+      run: |
+        echo "TF_STATE_KEY_PREFIX=${GIT_TYPE}/${ACTOR_ID}/${SHA}" >> "$GITHUB_ENV"
 
     - name: remove http and https from ip if is needed
       id: remove_http_https

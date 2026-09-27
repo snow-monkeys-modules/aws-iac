@@ -19,6 +19,10 @@ inputs:
     description: 'Name of the server'
     required: false
     default: 'snow-server'
+  git_type:
+    description: 'Git provider type'
+    required: false
+    default: 'github'
   server_type:
     description: 'Type of the server'
     required: false
@@ -31,6 +35,10 @@ inputs:
     description: 'Location of the server'
     required: false
     default: 'us-east-1'
+  s3_bucket_state:
+    description: 'S3 bucket name'
+    required: false
+    default: ''
   destroy:
     description: 'Destroy the cluster'
     required: false
@@ -65,6 +73,9 @@ inputs:
   type_values:
     description: 'Type-specific variables written as .env in the Terraform module directory'
     required: false
+  state_values:
+    description: 'State-specific variables written as .env in the Terraform module directory'
+    required: false
   expected_url:
     description: 'Expected URL if empty output'
     required: false
@@ -96,6 +107,24 @@ runs:
         echo "type: $TYPE"
         echo "resource: $RESOURCE"
 
+    - name: Assign TF_STATE_BUCKET
+      shell: bash
+      env:
+        S3_BUCKET_STATE: ${{ inputs.s3_bucket_state }}
+      run: |
+        echo "TF_STATE_BUCKET=$S3_BUCKET_STATE" >> "$GITHUB_ENV"
+
+    - name: Assign TF_STATE_KEY_PREFIX
+      id: assign_tf_state_key_prefix
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        GIT_TYPE: ${{ inputs.git_type }}
+        ACTOR_ID: ${{ github.actor_id }}
+        SHA: ${{ github.sha }}
+      run: |
+        echo "TF_STATE_KEY_PREFIX=${NAME}/${GIT_TYPE}/${ACTOR_ID}/${SHA}" >> "$GITHUB_ENV"
+
     # Clones the private Terraform module repo using the Snow GitHub token.
     # The Terraform module lives at iac-terraform/v1/modules/dev/aws/$RESOURCE.
     - name: 1. Clone snow aws $RESOURCE/$TYPE repo
@@ -119,13 +148,14 @@ runs:
         echo "---------------------"
 
 
-    # Writes env_values and type_values as a .env file inside the Terraform module directory
+    # Writes env_values, type_values, and state_values as a .env file inside the Terraform module directory
     # and exports each KEY=VALUE into GITHUB_ENV for later steps, plus TF_VAR_KEY for Terraform.
     - name: Write env file
       shell: bash
       env:
         ENV_VALUES: ${{ inputs.env_values }}
         TYPE_VALUES: ${{ inputs.type_values }}
+        STATE_VALUES: ${{ inputs.state_values }}
         RESOURCE: ${{ inputs.resource }}
       run: |
         ENV_FILE="iac-terraform/v1/modules/dev/aws/$RESOURCE/.env"
@@ -135,6 +165,10 @@ runs:
             printf '\n'
           fi
           printf '%s' "$TYPE_VALUES"
+          if [ -n "$STATE_VALUES" ] && { [ -n "$ENV_VALUES" ] || [ -n "$TYPE_VALUES" ]; }; then
+            printf '\n'
+          fi
+          printf '%s' "$STATE_VALUES"
         } > "$ENV_FILE"
         while IFS= read -r line || [ -n "$line" ]; do
           [ -z "$line" ] && continue
@@ -146,6 +180,16 @@ runs:
             echo "TF_VAR_${KEY}=${VALUE}" >> "$GITHUB_ENV"
           fi
         done < "$ENV_FILE"
+        while IFS= read -r line || [ -n "$line" ]; do
+          [ -z "$line" ] && continue
+          [[ "$line" == \#* ]] && continue
+          KEY="${line%%=*}"
+          VALUE="${line#*=}"
+          case "$KEY" in
+            region|TF_VAR_region) echo "TF_STATE_REGION=$VALUE" >> "$GITHUB_ENV" ;;
+            encrypt|TF_VAR_encrypt) echo "TF_STATE_ENCRYPT=$VALUE" >> "$GITHUB_ENV" ;;
+          esac
+        done <<< "$STATE_VALUES"
 
     # Provisions the AWS server/resource via Terraform.
     # Server/Resource parameters are passed as TF_VAR_* env vars to avoid inline expression injection.
@@ -166,13 +210,19 @@ runs:
         TF_VAR_ssh_public_key: ${{ inputs.ssh_public_key }}
         RESOURCE: ${{ inputs.resource }}
         TYPE: ${{ inputs.type }}
+        S3_BUCKET_STATE: ${{ inputs.s3_bucket_state }}
+        TF_STATE_BUCKET: ${{ inputs.s3_bucket_state }}
       run: |
         echo "Create AWS Server/Resource"
         cd iac-terraform/v1/modules/dev/aws/$RESOURCE
         echo "path: iac-terraform/v1/modules/dev/aws/$RESOURCE"
         pwd
         echo "------------ init ------------"
-        terraform init
+        if [ -z "$S3_BUCKET_STATE" ]; then
+          terraform init -backend=false
+        else
+          terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=${TF_STATE_ENCRYPT}"
+        fi
         echo "------------ plan ------------"
         terraform plan
         echo "------------ apply ------------"
@@ -250,6 +300,7 @@ runs:
     
     # Test flag
     - name: Destroy terraform resources and servers if test flag is true
+      id: destroy_terraform_resources
       shell: bash
       if: ${{ inputs.test_flag == 'true' }}
       continue-on-error: true
@@ -262,12 +313,18 @@ runs:
         TF_VAR_image: ${{ inputs.image }}
         TF_VAR_location: ${{ inputs.location }}
         TF_VAR_ssh_public_key: ${{ inputs.ssh_public_key }}
+        S3_BUCKET_STATE: ${{ inputs.s3_bucket_state }}
+        TF_STATE_BUCKET: ${{ inputs.s3_bucket_state }}
       run: |
         sleep 15
         echo "Destroying AWS Server for test"
         cd iac-terraform/v1/modules/dev/aws/$RESOURCE
         echo "------------ init ------------"
-        terraform init
+        if [ -z "$S3_BUCKET_STATE" ]; then
+          terraform init -backend=false
+        else
+          terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=${TF_STATE_ENCRYPT}"
+        fi
         echo "------------ destroy 1 ------------"
         terraform destroy -auto-approve
         echo "------------ destroy 2 ------------"
@@ -277,6 +334,7 @@ runs:
     # Runs terraform destroy twice: the second pass catches resources that fail on the
     # first attempt due to dependency ordering or transient API errors.
     - name: Destroy AWS Server
+      id: destroy_aws_server
       shell: bash
       if: ${{ inputs.destroy == 'true' }}
       continue-on-error: true
@@ -289,11 +347,17 @@ runs:
         TF_VAR_image: ${{ inputs.image }}
         TF_VAR_location: ${{ inputs.location }}
         TF_VAR_ssh_public_key: ${{ inputs.ssh_public_key }}
+        S3_BUCKET_STATE: ${{ inputs.s3_bucket_state }}
+        TF_STATE_BUCKET: ${{ inputs.s3_bucket_state }}
       run: |
         echo "Destroying AWS Server"
         cd iac-terraform/v1/modules/dev/aws/$RESOURCE
         echo "------------ init ------------"
-        terraform init
+        if [ -z "$S3_BUCKET_STATE" ]; then
+          terraform init -backend=false
+        else
+          terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=${TF_STATE_ENCRYPT}"
+        fi
         echo "------------ destroy 1 ------------"
         terraform destroy -auto-approve
         echo "------------ destroy 2 ------------"

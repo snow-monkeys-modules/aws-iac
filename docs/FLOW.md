@@ -182,7 +182,7 @@ flowchart TD
 
 | `inputs.type` | Action | Key inputs passed |
 |---|---|---|
-| `server` | `actions/server-resource` | AWS keys, SSH keys, `resource`, `type_values`, secrets |
+| `server` | `actions/server-resource` | AWS keys, SSH keys, `resource`, `type_values`, `state_values`, `s3_bucket_state`, `git_type` |
 | `resource` or other non-compose | `actions/server-resource` | Same as `server` |
 | `docker_compose` | `actions/docker-compose` | `host`, `expected_url`, SSH keys, secrets |
 | `docker_compose_app` | `actions/docker-compose-app` | Same as `docker_compose` + Docker cleanup |
@@ -275,9 +275,15 @@ url: ${{ needs.implement_aws_types.outputs.address != '' && needs.implement_aws_
 checkout
   → assign_resource
   → server-resource action (Terraform in iac-terraform/v1/modules/dev/aws/$RESOURCE)
+       assign TF_STATE_BUCKET / TF_STATE_KEY_PREFIX
+       write env_values + type_values + state_values (.env and TF_VAR_*)
+       terraform init (-backend=false or bucket/key/region/encrypt)
+       plan / apply (or destroy)
   → snow_notify_server (CLUSTER) or snow_notify_resource (RESOURCE)
   → output: server_ip
 ```
+
+`TF_STATE_KEY_PREFIX` is `{name}/{git_type}/{actor_id}/{sha}`. `region` and `encrypt` come from `state_values`.
 
 ### Path B — `type: docker_compose`
 
@@ -326,6 +332,7 @@ Unset outputs are empty strings for paths that do not produce them.
 | Which deployment action | `inputs.type` |
 | Which notify job | `inputs.type` |
 | Run liveness probe | `type == docker_compose_app` + `health_url != ''` |
+| Terraform remote backend | `s3_bucket_state` set; key from `name` / `git_type` / actor / sha |
 | Snow resource kind | `CLUSTER` / `RESOURCE` / `SERVICE` / `APPLICATION` |
 
 ---

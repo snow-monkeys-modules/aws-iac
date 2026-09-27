@@ -21,7 +21,7 @@ This document defines the string formats used across **aws-iac** and related Sno
 
 | Layer | Convention | Examples |
 |---|---|---|
-| Workflow inputs, outputs, secrets | snake_case | `snow_host_url`, `server_ip`, `aws_access_key_id` |
+| Workflow inputs, outputs, secrets | snake_case | `snow_host_url`, `server_ip`, `s3_bucket_state`, `state_values` |
 | Job IDs and step IDs | snake_case | `implement_aws_types`, `get_resource_name` |
 | Deployment type values (`inputs.type`) | snake_case | `server`, `resource`, `docker_compose`, `docker_compose_app` |
 | Composite action **directory paths** | kebab-case | `.github/actions/docker-compose/` |
@@ -100,6 +100,7 @@ Leave these as their upstream format:
 | Source | Keep as |
 |---|---|
 | Terraform variables / outputs | snake_case (`TF_VAR_aws_access_key_id`, `server_ipv4`) |
+| Terraform S3 backend env | SCREAMING_SNAKE_CASE (`TF_STATE_BUCKET`, `TF_STATE_KEY_PREFIX`) |
 | GitHub context | dotted lowercase (`github.actor`, `github.actor_id`) |
 | AWS region / AMI identifiers | AWS format (`us-east-1`, `ami-…`) |
 | GitHub Actions keywords | hyphenated YAML keys (`runs-on`, `continue-on-error`) |

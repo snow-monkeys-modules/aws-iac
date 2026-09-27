@@ -52,9 +52,13 @@ jobs:
       name: my-cluster
       provider: aws
       snow_host_url: https://snow.internal
+      s3_bucket_state: my-tf-state
       type_values: |
         instance_type=t3.micro
         region=us-east-1
+      state_values: |
+        region=us-east-1
+        encrypt=true
     secrets:
       aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
       aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -103,6 +107,8 @@ jobs:
 ```
 
 If `resource` is empty, `assign_resource` copies `type` so they match.
+
+Optional remote state: set `s3_bucket_state` and pass `region` / `encrypt` in `state_values`. The state key is `{name}/{git_type}/{actor_id}/{sha}`. Empty `s3_bucket_state` uses `terraform init -backend=false`.
 
 ---
 
