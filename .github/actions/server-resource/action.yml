@@ -224,7 +224,8 @@ runs:
         if [ -z "$S3_BUCKET_STATE" ]; then
           echo "conditional: S3_BUCKET_STATE is empty"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
-          terraform init -backend=false
+          rm -f backend.tf
+          terraform init
           echo "Skipping terraform plan because S3_BUCKET_STATE is empty"
           echo "------------ apply ------------"
           terraform apply -auto-approve
@@ -335,7 +336,8 @@ runs:
         if [ -z "$S3_BUCKET_STATE" ]; then
           echo "conditional: S3_BUCKET_STATE is empty"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
-          terraform init -backend=false
+          rm -f backend.tf
+          terraform init
         else
           echo "conditional: S3_BUCKET_STATE is set"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
@@ -372,7 +374,8 @@ runs:
         if [ -z "$S3_BUCKET_STATE" ]; then
           echo "conditional: S3_BUCKET_STATE is empty"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
-          terraform init -backend=false
+          rm -f backend.tf
+          terraform init
         else
           echo "conditional: S3_BUCKET_STATE is set"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
