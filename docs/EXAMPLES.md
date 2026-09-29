@@ -58,7 +58,6 @@ jobs:
         region=us-east-1
       state_values: |
         region=us-east-1
-        encrypt=true
     secrets:
       aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
       aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -108,7 +107,7 @@ jobs:
 
 If `resource` is empty, `assign_resource` copies `type` so they match.
 
-Optional remote state: set `s3_bucket_state` and pass `region` / `encrypt` in `state_values`. The state key is `{name}/{git_type}/{actor_id}/{sha}`. Empty `s3_bucket_state` uses `terraform init -backend=false`.
+Optional remote state: set `s3_bucket_state` and pass `region` in `state_values`. The state key is `{name}/{git_type}/{actor_id}/{sha}`. `encrypt` is always `true`. Empty `s3_bucket_state` removes `backend.tf` and runs `terraform init`.
 
 ---
 

@@ -100,7 +100,7 @@ Leave these as their upstream format:
 | Source | Keep as |
 |---|---|
 | Terraform variables / outputs | snake_case (`TF_VAR_aws_access_key_id`, `server_ipv4`) |
-| Terraform S3 backend env | SCREAMING_SNAKE_CASE (`TF_STATE_BUCKET`, `TF_STATE_KEY_PREFIX`) |
+| Terraform S3 backend env | SCREAMING_SNAKE_CASE (`TF_STATE_BUCKET`, `TF_STATE_KEY_PREFIX`, `AWS_ACCESS_KEY_ID`, `AWS_REGION`) |
 | GitHub context | dotted lowercase (`github.actor`, `github.actor_id`) |
 | AWS region / AMI identifiers | AWS format (`us-east-1`, `ami-…`) |
 | GitHub Actions keywords | hyphenated YAML keys (`runs-on`, `continue-on-error`) |

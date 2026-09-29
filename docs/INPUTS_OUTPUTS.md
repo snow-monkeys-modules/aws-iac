@@ -61,8 +61,8 @@ jobs:
 | `infra` | string | `infra` | all | Caller-repo directory copied to the remote host |
 | `host` | string | `snow-server` | `docker_compose`, `docker_compose_app` | SSH target — IP, hostname, or Snow service name (resolved via API when not an IP) |
 | `type_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written with `env_values` as `.env` and exported as `TF_VAR_*` |
-| `state_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines for S3 backend (`region`, `encrypt`, …). Written to `.env` and exported as `TF_VAR_*`. |
-| `s3_bucket_state` | string | `''` | `server`, `resource`, other non-compose | S3 bucket for Terraform remote state. Empty → `terraform init -backend=false`. |
+| `state_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written to `.env` and exported as `TF_VAR_*`. `region` is the S3 backend region when `s3_bucket_state` is set. |
+| `s3_bucket_state` | string | `''` | `server`, `resource`, other non-compose | S3 bucket for Terraform remote state. Empty → remove `backend.tf` and `terraform init`. |
 | `enable_generate_ssh_key` | boolean | `false` | `server`, `resource`, other non-compose | Forwarded to `server-resource` |
 | `destroy` | boolean | `false` | `server`, `resource`, other non-compose | When `true`, destroys the resource instead of creating it |
 | `environment` | string | `''` | all | GitHub environment name (optional) |
@@ -118,17 +118,18 @@ Used by `server-resource` for Terraform remote state.
 
 | `s3_bucket_state` | `terraform init` |
 |---|---|
-| Empty | `-backend=false` (local state on the runner) |
-| Set | `-backend-config="bucket=..."` plus `key`, `region`, `encrypt` |
+| Empty | Remove `backend.tf`, then `terraform init` (local state). `plan` is skipped. |
+| Set | `-reconfigure -backend-config` for `bucket`, `key`, `region`, and `encrypt=true` |
 
 `TF_STATE_KEY_PREFIX` is `{name}/{git_type}/{actor_id}/{sha}`.
 
-`state_values` should include backend keys such as:
+`state_values` must include the backend region when the bucket is set:
 
 ```
 region=us-east-1
-encrypt=true
 ```
+
+`encrypt` is always `true` on that init. It is not read from `state_values`. If the bucket is set and `region` is missing, init fails. The same AWS secrets are passed as `TF_VAR_aws_access_key_id` / `TF_VAR_aws_secret_access_key` for the provider and as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` for the S3 backend.
 
 `env_values`, `type_values`, and `state_values` are written to the Terraform module `.env` and exported as `TF_VAR_KEY` for later plan/apply/destroy steps. `git_type` is also used in that key prefix.
 
@@ -145,8 +146,8 @@ Pass all secrets under the job `secrets:` block when calling this workflow.
 | `snow_token` | all types | Snow API Bearer token — host resolution, notify, and health |
 | `snow_github_token` | all types | GitHub token for cloning private repos on the remote host |
 | `env_values` | optional | `.env` contents written on the remote before `init.sh` runs |
-| `aws_access_key_id` | `server`, `resource`, other non-compose | AWS access key id for Terraform |
-| `aws_secret_access_key` | `server`, `resource`, other non-compose | AWS secret access key for Terraform |
+| `aws_access_key_id` | `server`, `resource`, other non-compose | AWS access key. `TF_VAR_aws_access_key_id` for the provider and `AWS_ACCESS_KEY_ID` for the S3 backend |
+| `aws_secret_access_key` | `server`, `resource`, other non-compose | AWS secret key. `TF_VAR_aws_secret_access_key` for the provider and `AWS_SECRET_ACCESS_KEY` for the S3 backend |
 
 ### `env_values` format
 
