@@ -134,6 +134,21 @@ runs:
         echo "sha: $SHA"
         echo "TF_STATE_KEY_PREFIX=${NAME}/${GIT_TYPE}/${ACTOR_ID}/${SHA}" >> "$GITHUB_ENV"
 
+    - name: Assign TF_STATE_ENCRYPT
+      id: assign_tf_state_encrypt
+      shell: bash
+      env:
+        STATE_VALUES: ${{ inputs.state_values }}
+      run: |
+        TF_STATE_ENCRYPT=""
+        while IFS='=' read -r KEY VALUE || [ -n "$KEY" ]; do
+          KEY="${KEY//[[:space:]]/}"
+          if [ "$KEY" = "encrypt" ] || [ "$KEY" = "TF_VAR_encrypt" ]; then
+            TF_STATE_ENCRYPT="${VALUE//[[:space:]\\]/}"
+          fi
+        done <<< "$STATE_VALUES"
+        echo "TF_STATE_ENCRYPT=$TF_STATE_ENCRYPT" >> "$GITHUB_ENV"
+
     # Clones the private Terraform module repo using the Snow GitHub token.
     # The Terraform module lives at iac-terraform/v1/modules/dev/aws/$RESOURCE.
     - name: 1. Clone snow aws $RESOURCE/$TYPE repo
@@ -220,10 +235,14 @@ runs:
         echo "path: iac-terraform/v1/modules/dev/aws/$RESOURCE"
         pwd
         TF_STATE_REGION=""
+        TF_STATE_ENCRYPT=""
         while IFS='=' read -r KEY VALUE || [ -n "$KEY" ]; do
           KEY="${KEY//[[:space:]]/}"
           if [ "$KEY" = "region" ] || [ "$KEY" = "TF_VAR_region" ]; then
             TF_STATE_REGION="${VALUE//[[:space:]\\]/}"
+          fi
+          if [ "$KEY" = "encrypt" ] || [ "$KEY" = "TF_VAR_encrypt" ]; then
+            TF_STATE_ENCRYPT="${VALUE//[[:space:]\\]/}"
           fi
         done < .env
         export AWS_REGION="$TF_STATE_REGION"
@@ -243,11 +262,16 @@ runs:
           echo "conditional: S3_BUCKET_STATE is set"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
           echo "TF_STATE_REGION=$TF_STATE_REGION"
+          echo "TF_STATE_ENCRYPT=$TF_STATE_ENCRYPT"
           if [ -z "$TF_STATE_REGION" ]; then
             echo "::error::state_values must contain region=<aws-region> when s3_bucket_state is set"
             exit 1
           fi
-          terraform init -reconfigure -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=true"
+          if [ -z "$TF_STATE_ENCRYPT" ]; then
+            echo "::error::state_values must contain encrypt=<true|false> when s3_bucket_state is set"
+            exit 1
+          fi
+          terraform init -reconfigure -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=${TF_STATE_ENCRYPT}"
           echo "------------ plan ------------"
           terraform plan
           echo "------------ apply ------------"
@@ -259,7 +283,7 @@ runs:
     - name: remove http and https from ip if is needed
       id: remove_http_https
       shell: bash
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
       env:
         SSH_HOST: ${{ steps.create_server.outputs.server_ip }}
       run: |
@@ -274,11 +298,11 @@ runs:
     - name: Setup SSH
       shell: bash
       continue-on-error: true
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key}}
-        SSH_HOST: ${{ steps.remove_http_https.outputs.host }}
+        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server.outputs.server_ip }}
       run: |
         sleep 15
         mkdir -p ~/.ssh
@@ -292,11 +316,11 @@ runs:
     - name: Create remote directory
       shell: bash
       continue-on-error: true
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key }}
-        SSH_HOST: ${{ steps.remove_http_https.outputs.host }}
+        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server.outputs.server_ip }}
         ENV_VALUES: ${{ inputs.env_values }}
         INFRA: ${{ inputs.infra }}
       run: |
@@ -312,12 +336,12 @@ runs:
     # The extra sleep gives init.sh time to complete before the job reports success.
     - name: Make scripts be executable
       shell: bash
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
       continue-on-error: true
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key}}
-        SSH_HOST: ${{ steps.remove_http_https.outputs.host }}
+        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server.outputs.server_ip }}
       run: |
         sleep 5
         ssh root@$SSH_HOST "cd /tmp/initial-setup && bash init.sh"
@@ -348,10 +372,14 @@ runs:
         echo "Destroying AWS Server for test"
         cd iac-terraform/v1/modules/dev/aws/$RESOURCE
         TF_STATE_REGION=""
+        TF_STATE_ENCRYPT=""
         while IFS='=' read -r KEY VALUE || [ -n "$KEY" ]; do
           KEY="${KEY//[[:space:]]/}"
           if [ "$KEY" = "region" ] || [ "$KEY" = "TF_VAR_region" ]; then
             TF_STATE_REGION="${VALUE//[[:space:]\\]/}"
+          fi
+          if [ "$KEY" = "encrypt" ] || [ "$KEY" = "TF_VAR_encrypt" ]; then
+            TF_STATE_ENCRYPT="${VALUE//[[:space:]\\]/}"
           fi
         done < .env
         export AWS_REGION="$TF_STATE_REGION"
@@ -366,11 +394,16 @@ runs:
           echo "conditional: S3_BUCKET_STATE is set"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
           echo "TF_STATE_REGION=$TF_STATE_REGION"
+          echo "TF_STATE_ENCRYPT=$TF_STATE_ENCRYPT"
           if [ -z "$TF_STATE_REGION" ]; then
             echo "::error::state_values must contain region=<aws-region> when s3_bucket_state is set"
             exit 1
           fi
-          terraform init -reconfigure -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=true"
+          if [ -z "$TF_STATE_ENCRYPT" ]; then
+            echo "::error::state_values must contain encrypt=<true|false> when s3_bucket_state is set"
+            exit 1
+          fi
+          terraform init -reconfigure -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=${TF_STATE_ENCRYPT}"
         fi
         echo "------------ destroy 1 ------------"
         terraform destroy -auto-approve
@@ -402,10 +435,14 @@ runs:
         echo "Destroying AWS Server"
         cd iac-terraform/v1/modules/dev/aws/$RESOURCE
         TF_STATE_REGION=""
+        TF_STATE_ENCRYPT=""
         while IFS='=' read -r KEY VALUE || [ -n "$KEY" ]; do
           KEY="${KEY//[[:space:]]/}"
           if [ "$KEY" = "region" ] || [ "$KEY" = "TF_VAR_region" ]; then
             TF_STATE_REGION="${VALUE//[[:space:]\\]/}"
+          fi
+          if [ "$KEY" = "encrypt" ] || [ "$KEY" = "TF_VAR_encrypt" ]; then
+            TF_STATE_ENCRYPT="${VALUE//[[:space:]\\]/}"
           fi
         done < .env
         export AWS_REGION="$TF_STATE_REGION"
@@ -420,11 +457,16 @@ runs:
           echo "conditional: S3_BUCKET_STATE is set"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
           echo "TF_STATE_REGION=$TF_STATE_REGION"
+          echo "TF_STATE_ENCRYPT=$TF_STATE_ENCRYPT"
           if [ -z "$TF_STATE_REGION" ]; then
             echo "::error::state_values must contain region=<aws-region> when s3_bucket_state is set"
             exit 1
           fi
-          terraform init -reconfigure -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=true"
+          if [ -z "$TF_STATE_ENCRYPT" ]; then
+            echo "::error::state_values must contain encrypt=<true|false> when s3_bucket_state is set"
+            exit 1
+          fi
+          terraform init -reconfigure -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${TF_STATE_KEY_PREFIX}" -backend-config="region=${TF_STATE_REGION}" -backend-config="encrypt=${TF_STATE_ENCRYPT}"
         fi
         echo "------------ destroy 1 ------------"
         terraform destroy -auto-approve
