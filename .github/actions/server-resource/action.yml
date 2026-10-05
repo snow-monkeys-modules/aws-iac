@@ -90,7 +90,10 @@ inputs:
 outputs:
   server_ip:
     description: 'Server IP address from AWS'
-    value: ${{ steps.create_server.outputs.server_ip }}
+    value: ${{ steps.create_server_resource.outputs.server_ip }}
+  terraform_output:
+    description: 'Terraform outputs as JSON'
+    value: ${{ steps.create_server_resource.outputs.terraform_output }}
 
 
 runs:
@@ -209,7 +212,7 @@ runs:
     # Provisions the AWS server/resource via Terraform.
     # Server/Resource parameters are passed as TF_VAR_* env vars to avoid inline expression injection.
     # continue-on-error allows the notify job to still report a partial result if apply fails.
-    # Output: server_ip extracted from terraform output -raw server_ipv4.
+    # Output: terraform_output is terraform output -json; server_ip is server_ipv4.
     - name: Create AWS Server/Resource
       shell: bash
       id: create_server_resource
@@ -256,7 +259,9 @@ runs:
           echo "Skipping terraform plan because S3_BUCKET_STATE is empty"
           echo "------------ apply ------------"
           terraform apply -auto-approve
-          terraform output
+          TF_OUTPUT_JSON="$(terraform output -json)"
+          echo "$TF_OUTPUT_JSON"
+          echo "terraform_output=$(jq -c . <<<"$TF_OUTPUT_JSON")" >> "$GITHUB_OUTPUT"
           echo "server_ip=$(terraform output -raw server_ipv4)" >> "$GITHUB_OUTPUT"
         else
           echo "conditional: S3_BUCKET_STATE is set"
@@ -276,16 +281,18 @@ runs:
           terraform plan
           echo "------------ apply ------------"
           terraform apply -auto-approve
-          terraform output
+          TF_OUTPUT_JSON="$(terraform output -json)"
+          echo "$TF_OUTPUT_JSON"
+          echo "terraform_output=$(jq -c . <<<"$TF_OUTPUT_JSON")" >> "$GITHUB_OUTPUT"
           echo "server_ip=$(terraform output -raw server_ipv4)" >> "$GITHUB_OUTPUT"
         fi
 
     - name: remove http and https from ip if is needed
       id: remove_http_https
       shell: bash
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
       env:
-        SSH_HOST: ${{ steps.create_server.outputs.server_ip }}
+        SSH_HOST: ${{ steps.create_server_resource.outputs.server_ip }}
       run: |
         SSH_HOST="${SSH_HOST#https://}"
         SSH_HOST="${SSH_HOST#http://}"
@@ -298,11 +305,11 @@ runs:
     - name: Setup SSH
       shell: bash
       continue-on-error: true
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key}}
-        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server.outputs.server_ip }}
+        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server_resource.outputs.server_ip }}
       run: |
         sleep 15
         mkdir -p ~/.ssh
@@ -316,11 +323,11 @@ runs:
     - name: Create remote directory
       shell: bash
       continue-on-error: true
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key }}
-        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server.outputs.server_ip }}
+        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server_resource.outputs.server_ip }}
         ENV_VALUES: ${{ inputs.env_values }}
         INFRA: ${{ inputs.infra }}
       run: |
@@ -336,12 +343,12 @@ runs:
     # The extra sleep gives init.sh time to complete before the job reports success.
     - name: Make scripts be executable
       shell: bash
-      if: ${{ inputs.destroy == 'false' && steps.create_server.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
       continue-on-error: true
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key}}
-        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server.outputs.server_ip }}
+        SSH_HOST: ${{ steps.remove_http_https.outputs.host || steps.create_server_resource.outputs.server_ip }}
       run: |
         sleep 5
         ssh root@$SSH_HOST "cd /tmp/initial-setup && bash init.sh"
