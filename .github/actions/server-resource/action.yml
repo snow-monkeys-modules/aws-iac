@@ -211,12 +211,10 @@ runs:
 
     # Provisions the AWS server/resource via Terraform.
     # Server/Resource parameters are passed as TF_VAR_* env vars to avoid inline expression injection.
-    # continue-on-error allows the notify job to still report a partial result if apply fails.
     # Output: terraform_output is terraform output -json; server_ip is server_ipv4.
     - name: Create AWS Server/Resource
       shell: bash
       id: create_server_resource
-      continue-on-error: true
       if: ${{ inputs.destroy == 'false' }}
       env:
         TF_VAR_aws_access_key_id: ${{ inputs.aws_access_key_id }}
