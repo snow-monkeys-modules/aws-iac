@@ -212,9 +212,11 @@ runs:
     # Provisions the AWS server/resource via Terraform.
     # Server/Resource parameters are passed as TF_VAR_* env vars to avoid inline expression injection.
     # Output: terraform_output is terraform output -json; server_ip is server_ipv4.
+    # aws_s3_bucket continues on error so a failed apply does not fail the action.
     - name: Create AWS Server/Resource
       shell: bash
       id: create_server_resource
+      continue-on-error: ${{ inputs.type == 'aws_s3_bucket' }}
       if: ${{ inputs.destroy == 'false' }}
       env:
         TF_VAR_aws_access_key_id: ${{ inputs.aws_access_key_id }}

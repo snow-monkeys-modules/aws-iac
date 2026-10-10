@@ -16,10 +16,6 @@ inputs:
     description: 'Name of the server'
     required: false
     default: 'docker-resource'
-  git_type:
-    description: 'Git provider type'
-    required: false
-    default: 'github'
   host:
     description: 'Host of the server'
     required: false
@@ -70,7 +66,6 @@ runs:
         PROVIDER: ${{ inputs.provider }}
         TYPE: ${{ inputs.type }}
         NAME: ${{ inputs.name }}
-        GIT_TYPE: ${{ inputs.git_type }}
         HOST: ${{ inputs.host }}
         DESTROY: ${{ inputs.destroy }}
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
@@ -84,7 +79,6 @@ runs:
         echo "provider=$PROVIDER"
         echo "type=$TYPE"
         echo "name=$NAME"
-        echo "git_type=$GIT_TYPE"
         echo "host=$HOST"
         echo "destroy=$DESTROY"
         echo "ssh_public_key=$SSH_PUBLIC_KEY"
@@ -94,16 +88,6 @@ runs:
         echo "expected_url=$EXPECTED_URL"
         echo "infra=$INFRA"
         echo "test_flag=$TEST_FLAG"
-
-    - name: Assign TF_STATE_KEY_PREFIX
-      id: assign_tf_state_key_prefix
-      shell: bash
-      env:
-        GIT_TYPE: ${{ inputs.git_type }}
-        ACTOR_ID: ${{ github.actor_id }}
-        SHA: ${{ github.sha }}
-      run: |
-        echo "TF_STATE_KEY_PREFIX=${GIT_TYPE}/${ACTOR_ID}/${SHA}" >> "$GITHUB_ENV"
 
     - name: remove http and https from ip if is needed
       id: remove_http_https

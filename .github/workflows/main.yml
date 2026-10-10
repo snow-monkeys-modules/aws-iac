@@ -241,7 +241,6 @@ jobs:
           infra: ${{ inputs.infra }}
           ssh_public_key: ${{ secrets.ssh_public_key }}
           ssh_private_key: ${{ secrets.ssh_private_key }}
-          snow_github_token: ${{ secrets.snow_github_token }}
           snow_token: ${{ secrets.snow_token }}
           env_values: ${{ secrets.env_values }}
           expected_url: ${{ steps.assign_host_to_expected_url.outputs.expected_url || inputs.expected_url }}
@@ -267,7 +266,6 @@ jobs:
           infra: ${{ inputs.infra }}
           ssh_public_key: ${{ secrets.ssh_public_key }}
           ssh_private_key: ${{ secrets.ssh_private_key }}
-          snow_github_token: ${{ secrets.snow_github_token }}
           snow_token: ${{ secrets.snow_token }}
           env_values: ${{ secrets.env_values }}
           expected_url: ${{ steps.assign_host_to_expected_url.outputs.expected_url || inputs.expected_url }}
