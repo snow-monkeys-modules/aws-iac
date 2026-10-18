@@ -79,8 +79,11 @@ Callers receive these outputs from `main.yml`:
 | Output | Set when |
 |---|---|
 | `server_ip` | `type: server`, `resource`, or other non-compose |
+| `terraform_vars` | `type: server`, `resource`, or other non-compose |
 | `address` | `type: docker_compose` or `docker_compose_app` |
 | `container_name` | `type: docker_compose` or `docker_compose_app` |
+| `docker_output` | `type: docker_compose` or `docker_compose_app` |
+| `docker_vars` | `type: docker_compose` or `docker_compose_app` |
 
 ---
 

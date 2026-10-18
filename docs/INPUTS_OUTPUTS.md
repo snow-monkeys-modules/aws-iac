@@ -40,8 +40,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "${{ needs.deploy.outputs.server_ip }}"
+      - run: echo "${{ needs.deploy.outputs.terraform_vars }}"
       - run: echo "${{ needs.deploy.outputs.address }}"
       - run: echo "${{ needs.deploy.outputs.container_name }}"
+      - run: echo "${{ needs.deploy.outputs.docker_output }}"
 ```
 
 `actor_id` and `actor_name` for Snow notify/health are taken from `github.actor_id` and `github.actor` automatically — there are no caller inputs for them.
@@ -194,8 +196,11 @@ Workflow-level outputs exposed to callers:
 | Output | Type | Set when | Source | Description |
 |---|---|---|---|---|
 | `server_ip` | string | `type: server`, `resource`, or other non-compose | Terraform / server-resource action | Public IP of the provisioned AWS server |
+| `terraform_vars` | string | `type: server`, `resource`, or other non-compose | `TF_VAR_*` on the apply step | Non-secret Terraform variables as one-line JSON |
 | `address` | string | `type: docker_compose` or `docker_compose_app` | docker-compose action | SSH host used for deployment (resolved `host`) |
 | `container_name` | string | `type: docker_compose` or `docker_compose_app` | `init.sh` stdout on remote | Container name printed by caller's `infra/init.sh` |
+| `docker_output` | string | `type: docker_compose` or `docker_compose_app` | `docker logs` of that container | One-line JSON `{"container_name":"...","logs":"..."}` |
+| `docker_vars` | string | `type: docker_compose` or `docker_compose_app` | Compose file under `infra/` | Service fields (`image`, `container_name`, `ports`, and the rest) as one-line JSON |
 
 Outputs not applicable to the current `type` are empty strings.
 
@@ -204,8 +209,11 @@ Outputs not applicable to the current `type` are empty strings.
 | Output | Consumed by |
 |---|---|
 | `server_ip` | `snow_notify_server` → Snow `url` (`CLUSTER`); `snow_notify_resource` → Snow `url` (`RESOURCE`) |
+| `terraform_vars` | `snow_notify_server` / `snow_notify_resource` → Snow `terraform_vars` field |
 | `address` | `snow_notify_service` / `snow_notify_application` → Snow `url` (with `expected_url` fallback) |
 | `container_name` | `snow_notify_service` / `snow_notify_application` → Snow `image` field |
+| `docker_output` | `snow_notify_service` / `snow_notify_application` → Snow `docker_output` field |
+| `docker_vars` | `snow_notify_service` / `snow_notify_application` → Snow `dockerVars` field |
 
 ### Example: chain server then deploy
 
@@ -264,8 +272,11 @@ jobs:
 | Output | `server` | `resource` | `docker_compose` | `docker_compose_app` |
 |---|---|---|---|---|
 | `server_ip` | ✓ | ✓ | — | — |
+| `terraform_vars` | ✓ | ✓ | — | — |
 | `address` | — | — | ✓ | ✓ |
 | `container_name` | — | — | ✓ | ✓ |
+| `docker_output` | — | — | ✓ | ✓ |
+| `docker_vars` | — | — | ✓ | ✓ |
 
 ---
 

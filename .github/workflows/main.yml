@@ -111,9 +111,18 @@ on:
       container_name:
         description: 'Container name returned by init.sh on the remote host'
         value: ${{ jobs.implement_aws_types.outputs.container_name }}
+      docker_output:
+        description: 'Docker logs from the deployed container, as JSON'
+        value: ${{ jobs.implement_aws_types.outputs.docker_output }}
+      docker_vars:
+        description: 'Compose service fields (image, container_name, ports, and the rest) as JSON'
+        value: ${{ jobs.implement_aws_types.outputs.docker_vars }}
       terraform_output:
         description: 'Terraform outputs as JSON'
         value: ${{ jobs.implement_aws_types.outputs.terraform_output }}
+      terraform_vars:
+        description: 'Non-secret Terraform variables as JSON'
+        value: ${{ jobs.implement_aws_types.outputs.terraform_vars }}
 
 
 jobs:
@@ -145,9 +154,12 @@ jobs:
     outputs:
       server_ip: ${{ steps.server_ip.outputs.server_ip }}
       terraform_output: ${{ steps.server_ip.outputs.terraform_output }}
+      terraform_vars: ${{ steps.server_ip.outputs.terraform_vars }}
       # only one docker_compose step runs per call, so || picks whichever produced output
       address: ${{ steps.docker_compose.outputs.address || steps.docker_compose_app.outputs.address }}
       container_name: ${{ steps.docker_compose.outputs.container_name || steps.docker_compose_app.outputs.container_name }}
+      docker_output: ${{ steps.docker_compose.outputs.docker_output || steps.docker_compose_app.outputs.docker_output }}
+      docker_vars: ${{ steps.docker_compose.outputs.docker_vars || steps.docker_compose_app.outputs.docker_vars }}
 
     steps:
       # checkout code in runner
@@ -296,6 +308,7 @@ jobs:
       type: CLUSTER
       url: ${{ needs.implement_aws_types.outputs.server_ip }}
       terraform_output: ${{ needs.implement_aws_types.outputs.terraform_output }}
+      terraform_vars: ${{ needs.implement_aws_types.outputs.terraform_vars }}
     secrets:
       snow_token: ${{ secrets.snow_token }}
       snow_token_pipeline: ${{ secrets.snow_token_pipeline }}
@@ -316,6 +329,7 @@ jobs:
       type: RESOURCE
       url: ${{ needs.implement_aws_types.outputs.server_ip }}
       terraform_output: ${{ needs.implement_aws_types.outputs.terraform_output }}
+      terraform_vars: ${{ needs.implement_aws_types.outputs.terraform_vars }}
     secrets:
       snow_token: ${{ secrets.snow_token }}
       snow_token_pipeline: ${{ secrets.snow_token_pipeline }}
@@ -337,6 +351,8 @@ jobs:
       type: SERVICE
       url: ${{ needs.implement_aws_types.outputs.address != '' && needs.implement_aws_types.outputs.address || inputs.expected_url  }}
       image: ${{ needs.implement_aws_types.outputs.container_name }}
+      docker_output: ${{ needs.implement_aws_types.outputs.docker_output }}
+      docker_vars: ${{ needs.implement_aws_types.outputs.docker_vars }}
     secrets:
       snow_token: ${{ secrets.snow_token }}
       snow_token_pipeline: ${{ secrets.snow_token_pipeline }}
@@ -357,6 +373,8 @@ jobs:
       type: APPLICATION
       url: ${{ needs.implement_aws_types.outputs.address != '' && needs.implement_aws_types.outputs.address || inputs.expected_url}}
       image: ${{ needs.implement_aws_types.outputs.container_name }}
+      docker_output: ${{ needs.implement_aws_types.outputs.docker_output }}
+      docker_vars: ${{ needs.implement_aws_types.outputs.docker_vars }}
     secrets:
       snow_token: ${{ secrets.snow_token }}
       snow_token_pipeline: ${{ secrets.snow_token_pipeline }}

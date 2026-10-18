@@ -22,7 +22,7 @@ Caller repo
 │  Job 3: snow_livenessprobe_application  (optional)      │
 └─────────────────────────────────────────────────────────┘
     │
-    ▼ workflow outputs (server_ip | address | container_name)
+    ▼ workflow outputs (server_ip | terraform_output | terraform_vars | address | container_name | docker_output) | docker_vars
 Caller repo
 ```
 
@@ -175,9 +175,9 @@ flowchart TD
 ```mermaid
 flowchart TD
     gate{inputs.type?}
-    gate -->|server, resource or other| server[actions/server-resource\n→ server_ip]
-    gate -->|docker_compose| dc[actions/docker-compose\n→ address, container_name]
-    gate -->|docker_compose_app| dca[actions/docker-compose-app\n→ address, container_name]
+    gate -->|server, resource or other| server[actions/server-resource\n→ server_ip, terraform_output, terraform_vars]
+    gate -->|docker_compose| dc[actions/docker-compose\n→ address, container_name, docker_output, docker_vars]
+    gate -->|docker_compose_app| dca[actions/docker-compose-app\n→ address, container_name, docker_output, docker_vars]
 ```
 
 | `inputs.type` | Action | Key inputs passed |
@@ -209,8 +209,11 @@ Forwarded to workflow-level outputs and consumed by notify jobs:
 | Job output | Source step | Populated when |
 |---|---|---|
 | `server_ip` | `steps.server_ip` | `type: server`, `resource`, or other non-compose |
+| `terraform_vars` | `steps.server_ip` | `type: server`, `resource`, or other non-compose |
 | `address` | `steps.docker_compose` **\|\|** `steps.docker_compose_app` | `type: docker_compose` or `docker_compose_app` |
 | `container_name` | `steps.docker_compose` **\|\|** `steps.docker_compose_app` | `type: docker_compose` or `docker_compose_app` |
+| `docker_output` | `steps.docker_compose` **\|\|** `steps.docker_compose_app` | `type: docker_compose` or `docker_compose_app` |
+| `docker_vars` | `steps.docker_compose` **\|\|** `steps.docker_compose_app` | `type: docker_compose` or `docker_compose_app` |
 
 The `||` merge is safe: only one docker compose step runs per call, so the other is always empty.
 
@@ -244,12 +247,12 @@ flowchart TD
 
     subgraph service_path [type: docker_compose]
         D1[implement_aws_types] --> D2[snow_notify_service]
-        D2 --> D3[workflow_type: notify\ntype: SERVICE\nurl: address or expected_url\nimage: container_name]
+        D2 --> D3[workflow_type: notify\ntype: SERVICE\nurl: address or expected_url\nimage: container_name\ndocker_output: docker_output\ndocker_vars: docker_vars]
     end
 
     subgraph app_path [type: docker_compose_app]
         A1[implement_aws_types] --> A2[snow_notify_application]
-        A2 --> A3[workflow_type: notify\ntype: APPLICATION\nurl: address or expected_url\nimage: container_name]
+        A2 --> A3[workflow_type: notify\ntype: APPLICATION\nurl: address or expected_url\nimage: container_name\ndocker_output: docker_output\ndocker_vars: docker_vars]
         A3 --> A4{health_url empty?}
         A4 -->|no| A5[snow_livenessprobe_application]
         A5 --> A6[workflow_type: health]
@@ -280,7 +283,7 @@ checkout
        terraform init (drop backend.tf, or bucket/key/region and encrypt=true)
        plan / apply (or destroy)
   → snow_notify_server (CLUSTER) or snow_notify_resource (RESOURCE)
-  → output: server_ip
+  → outputs: server_ip, terraform_output, terraform_vars
 ```
 
 `TF_STATE_KEY_PREFIX` is `{name}/{git_type}/{actor_id}/{sha}`. `region` comes from `state_values`. `encrypt` is always `true`. Empty `s3_bucket_state` skips `plan`.
@@ -292,8 +295,8 @@ checkout
   → get_resource_name (if host set)
   → assign_host_to_expected_url (if expected_url set)
   → docker-compose action (SSH deploy, init.sh)
-  → snow_notify_service (SERVICE, url + container_name)
-  → outputs: address, container_name
+  → snow_notify_service (SERVICE, url + container_name + docker_output + docker_vars)
+  → outputs: address, container_name, docker_output, docker_vars
 ```
 
 ### Path C — `type: docker_compose_app`
@@ -303,9 +306,9 @@ checkout
   → get_resource_name (if host set)
   → assign_host_to_expected_url (if expected_url set)
   → docker-compose-app action (cleanup + SSH deploy)
-  → snow_notify_application (APPLICATION, url + container_name)
+  → snow_notify_application (APPLICATION, url + container_name + docker_output + docker_vars)
   → snow_livenessprobe_application (if health_url set)
-  → outputs: address, container_name
+  → outputs: address, container_name, docker_output, docker_vars
 ```
 
 ---
@@ -315,8 +318,11 @@ checkout
 | Output | Set on path | Value |
 |---|---|---|
 | `server_ip` | A | Provisioned server public IP |
+| `terraform_vars` | A | Non-secret `TF_VAR_*` values as JSON |
 | `address` | B, C | SSH host used for deployment |
 | `container_name` | B, C | stdout from remote `init.sh` |
+| `docker_output` | B, C | `docker logs` for that container, as JSON `{"container_name":"...","logs":"..."}` |
+| `docker_vars` | B, C | Compose service fields (`image`, `container_name`, `ports`, and the rest) as JSON |
 
 Unset outputs are empty strings for paths that do not produce them.
 

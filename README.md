@@ -144,8 +144,11 @@ Full reference → [docs/INPUTS_OUTPUTS.md](docs/INPUTS_OUTPUTS.md)
 | Output | Description |
 |---|---|
 | `server_ip` | Public IP of the provisioned server (`type: server`, `resource`, or other non-compose) |
+| `terraform_vars` | Non-secret Terraform variables as JSON (`type: server`, `resource`, or other non-compose) |
 | `address` | Resolved host address from `docker_compose` or `docker_compose_app` deployment |
 | `container_name` | Container name returned by `init.sh` on the remote host |
+| `docker_output` | Docker logs from the deployed container, as JSON (`type: docker_compose` or `docker_compose_app`) |
+| `docker_vars` | Compose service fields (`image`, `container_name`, `ports`, and the rest) as JSON (`type: docker_compose` or `docker_compose_app`) |
 
 ---
 
