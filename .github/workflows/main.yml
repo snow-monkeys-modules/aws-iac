@@ -19,7 +19,7 @@ on:
         required: false
         type: string
         default: 'server'
-      # type values, used to pass: server_type | image | location | destroy, etc...
+      # type values, used to pass Terraform vars: name | server_type | image | location, etc...
       type_values:
         required: false
         type: string

@@ -62,7 +62,7 @@ jobs:
 | `resource` | string | `''` | `server`, `resource`, other non-compose | Terraform module folder under `iac-terraform/v1/modules/dev/aws/`. Empty → same value as `type`. |
 | `infra` | string | `infra` | all | Caller-repo directory copied to the remote host |
 | `host` | string | `snow-server` | `docker_compose`, `docker_compose_app` | SSH target — IP, hostname, or Snow service name (resolved via API when not an IP) |
-| `type_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written with `env_values` as `.env` and exported as `TF_VAR_*` |
+| `type_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written with `env_values` as `.env` and exported as `TF_VAR_*`. This includes Terraform `name` and other module variables. |
 | `state_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written to `.env` and exported as `TF_VAR_*`. `region` is the S3 backend region when `s3_bucket_state` is set. |
 | `s3_bucket_state` | string | `''` | `server`, `resource`, other non-compose | S3 bucket for Terraform remote state. Empty → remove `backend.tf` and `terraform init`. |
 | `enable_generate_ssh_key` | boolean | `false` | `server`, `resource`, other non-compose | Forwarded to `server-resource` |
@@ -112,7 +112,7 @@ Only affects `docker_compose_app`. Default `''` skips `snow_livenessprobe_applic
 
 If `resource` is empty, `assign_resource` sets it to `type`. Terraform runs in `iac-terraform/v1/modules/dev/aws/$RESOURCE`.
 
-`type_values` is how callers pass AWS-specific Terraform variables (instance type, AMI, region, …). The workflow does not have `server_type` / `image` / `location` inputs.
+`type_values` is how callers pass AWS-specific Terraform variables (`name`, instance type, AMI, region, …). Workflow `name` is only the Snow resource name and the first segment of `TF_STATE_KEY_PREFIX`. It is not set as `TF_VAR_name`. `ssh_public_key` is still set as `TF_VAR_ssh_public_key`. The workflow does not have `server_type` / `image` / `location` inputs.
 
 #### `s3_bucket_state` and `state_values`
 
