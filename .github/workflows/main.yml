@@ -14,11 +14,11 @@ on:
         required: false
         type: string
         default: 'aws'
-      # Deployment type: server | resource | docker_compose | docker_compose_app
+      # Deployment type: aws_instance | resource | docker_compose | docker_compose_app
       type:
         required: false
         type: string
-        default: 'server'
+        default: 'aws_instance'
       # type values, used to pass Terraform vars: name | server_type | image | location, etc...
       type_values:
         required: false
@@ -85,7 +85,7 @@ on:
         type: boolean
         default: false
     secrets:
-      aws_access_key_id:        # required for type: server | resource
+      aws_access_key_id:        # required for type: aws_instance | resource
         required: false
       aws_secret_access_key:
         required: false
@@ -208,10 +208,10 @@ jobs:
 
 
       # Provisions Server via Terraform (iac-terraform repo).
-      # Runs when type == 'server' or type == 'resource'. Outputs server_ip for the notify job.
+      # Runs when type == 'aws_instance' or type == 'resource'. Outputs server_ip for the notify job.
       - uses: snow-monkeys-modules/aws-iac/.github/actions/server-resource@main
         id: server_ip
-        if: ${{ inputs.type == 'server' || inputs.type == 'resource' || (inputs.type != 'docker_compose' && inputs.type != 'docker_compose_app') }}
+        if: ${{ inputs.type == 'aws_instance' || inputs.type == 'resource' || (inputs.type != 'docker_compose' && inputs.type != 'docker_compose_app') }}
         with:
           provider: ${{ inputs.provider }}
           type: ${{ inputs.type }}
@@ -236,7 +236,7 @@ jobs:
 
       # Provision server output
       - name: Use output
-        if: ${{ inputs.type == 'server' || inputs.type == 'resource' || (inputs.type != 'docker_compose' && inputs.type != 'docker_compose_app') }}
+        if: ${{ inputs.type == 'aws_instance' || inputs.type == 'resource' || (inputs.type != 'docker_compose' && inputs.type != 'docker_compose_app') }}
         run: echo "ip ${{ steps.server_ip.outputs.server_ip }}"
 
       # Provision Service - Docker Compose service to host.
@@ -295,7 +295,7 @@ jobs:
   # Reports a CLUSTER resource to Snow API after a server is provisioned.
   snow_notify_server:
     uses: snow-monkeys-modules/snow-iac/.github/workflows/main.yml@main
-    if: ${{ always() && needs.implement_aws_types.result == 'success' && inputs.type == 'server' }}
+    if: ${{ always() && needs.implement_aws_types.result == 'success' && inputs.type == 'aws_instance' }}
     needs: implement_aws_types
     with:
       workflow_type: notify
@@ -316,7 +316,7 @@ jobs:
   # Reports a CLUSTER resource to Snow API after a resource is provisioned.
   snow_notify_resource:
     uses: snow-monkeys-modules/snow-iac/.github/workflows/main.yml@main
-    if: ${{ always() && needs.implement_aws_types.result == 'success' && (inputs.type == 'resource' || (inputs.type != 'server' && inputs.type != 'docker_compose' && inputs.type != 'docker_compose_app')) }}
+    if: ${{ always() && needs.implement_aws_types.result == 'success' && (inputs.type == 'resource' || (inputs.type != 'aws_instance' && inputs.type != 'docker_compose' && inputs.type != 'docker_compose_app')) }}
     needs: implement_aws_types
     with:
       workflow_type: notify

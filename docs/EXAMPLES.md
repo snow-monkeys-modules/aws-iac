@@ -1,7 +1,7 @@
 # Examples
 
 ## Provisions all AWS implementation:
-1. Create a server.
+1. Create a CLUSTER (`type: aws_instance`).
 2. Deploy a service (database, message broker, etc...).
 3. Deploy an application.
 
@@ -12,7 +12,7 @@
 Before using this module you need:
 
 - An [AWS](https://aws.amazon.com/) account
-- An **AWS access key** (access key id + secret access key) with permission to manage the Terraform resources — required for `type: server`, `resource`, and other non-compose types
+- An **AWS access key** (access key id + secret access key) with permission to manage the Terraform resources — required for `type: aws_instance`, `resource`, and other non-compose types
 - An **SSH key pair** — both stored as GitHub Actions secrets
 - A **Snow token** and **Snow GitHub token** for registering the deployment with Snow Monkeys
 
@@ -20,8 +20,8 @@ Add the following secrets to your GitHub repository (*Settings → Secrets and v
 
 | Secret | Required for | Description |
 |---|---|---|
-| `AWS_ACCESS_KEY_ID` | `server`, `resource`, other non-compose | AWS access key id |
-| `AWS_SECRET_ACCESS_KEY` | `server`, `resource`, other non-compose | AWS secret access key |
+| `AWS_ACCESS_KEY_ID` | terraform types | AWS access key id |
+| `AWS_SECRET_ACCESS_KEY` | terraform types | AWS secret access key |
 | `SSH_PUBLIC_KEY` | all types | Public SSH key installed on the host / used by Terraform |
 | `SSH_PRIVATE_KEY` | all types | Private SSH key matching the public key |
 | `SNOW_GITHUB_TOKEN` | all types | GitHub token used by Snow Monkeys to access the deployment repository |
@@ -48,7 +48,7 @@ jobs:
   deploy:
     uses: snow-monkeys-modules/aws-iac/.github/workflows/main.yml@main
     with:
-      type: server
+      type: aws_instance
       name: my-cluster
       provider: aws
       snow_host_url: https://snow.internal
@@ -75,7 +75,7 @@ jobs:
   deploy:
     uses: snow-monkeys-modules/aws-iac/.github/workflows/main.yml@main
     with:
-      type: server
+      type: aws_instance
       name: my-cluster
     secrets: ...
 
@@ -93,7 +93,7 @@ jobs:
   destroy:
     uses: snow-monkeys-modules/aws-iac/.github/workflows/main.yml@main
     with:
-      type: server
+      type: aws_instance
       name: my-cluster
       destroy: true
     secrets:

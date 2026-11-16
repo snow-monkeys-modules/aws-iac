@@ -13,7 +13,7 @@ This document defines the string formats used across **aws-iac** and related Sno
 | **camelCase** | first word lowercase, rest capitalized | `snowName`, `actorId` |
 | **SCREAMING_SNAKE_CASE** | uppercase words joined with `_` | `SNOW_HOST_URL`, `GIT_TYPE` |
 | **UPPERCASE** | single token, all caps | `CLUSTER`, `SERVICE`, `APPLICATION` |
-| **lowercase** | single word, no separators | `server`, `aws` |
+| **lowercase** | single word, no separators | `aws` |
 
 ---
 
@@ -23,7 +23,7 @@ This document defines the string formats used across **aws-iac** and related Sno
 |---|---|---|
 | Workflow inputs, outputs, secrets | snake_case | `snow_host_url`, `server_ip`, `s3_bucket_state`, `state_values` |
 | Job IDs and step IDs | snake_case | `implement_aws_types`, `get_resource_name` |
-| Deployment type values (`inputs.type`) | snake_case | `server`, `resource`, `docker_compose`, `docker_compose_app` |
+| Deployment type values (`inputs.type`) | snake_case | `aws_instance`, `resource`, `docker_compose`, `docker_compose_app` |
 | Composite action **directory paths** | kebab-case | `.github/actions/docker-compose/` |
 | Shell `env:` variables in `run:` steps | SCREAMING_SNAKE_CASE | `HOST`, `SNOW_HOST_URL`, `ACTOR_ID` |
 | Snow API query parameters | camelCase | `snowName`, `actorId`, `gitType` |
@@ -111,7 +111,7 @@ Leave these as their upstream format:
 
 | `type` value | Action path | Snow notify job | Snow `type` |
 |---|---|---|---|
-| `server` | `actions/server-resource` | `snow_notify_server` | `CLUSTER` |
+| `aws_instance` | `actions/server-resource` | `snow_notify_server` | `CLUSTER` |
 | `resource` or other non-compose | `actions/server-resource` | `snow_notify_resource` | `RESOURCE` |
 | `docker_compose` | `actions/docker-compose` | `snow_notify_service` | `SERVICE` |
 | `docker_compose_app` | `actions/docker-compose-app` | `snow_notify_application` | `APPLICATION` |

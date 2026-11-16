@@ -10,11 +10,11 @@ inputs:
   type:
     description: 'Type of the server'
     required: false
-    default: 'server'
+    default: 'aws_instance'
   resource:
     description: 'Resource to use'
     required: false
-    default: 'server'
+    default: 'aws_instance'
   name:
     description: 'Snow resource name and Terraform state key prefix'
     required: false
@@ -270,7 +270,23 @@ runs:
           TF_OUTPUT_JSON="$(terraform output -json)"
           echo "$TF_OUTPUT_JSON"
           echo "terraform_output=$(jq -c . <<<"$TF_OUTPUT_JSON")" >> "$GITHUB_OUTPUT"
-          echo "server_ip=$(terraform output -raw server_ipv4)" >> "$GITHUB_OUTPUT"
+          if echo "$TF_OUTPUT_JSON" | jq -e 'has("server_ipv4")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw server_ipv4)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("public_ip")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw public_ip)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("droplet_ip")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw droplet_ip)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("default_hostname")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw default_hostname)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("fqdn")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw fqdn)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("fully_qualified_domain_name")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw fully_qualified_domain_name)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("public_ip_address")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw public_ip_address)" >> "$GITHUB_OUTPUT"
+          else
+            echo "server_ip=" >> "$GITHUB_OUTPUT"
+          fi
         else
           echo "conditional: S3_BUCKET_STATE is set"
           echo "S3_BUCKET_STATE=$S3_BUCKET_STATE"
@@ -292,13 +308,29 @@ runs:
           TF_OUTPUT_JSON="$(terraform output -json)"
           echo "$TF_OUTPUT_JSON"
           echo "terraform_output=$(jq -c . <<<"$TF_OUTPUT_JSON")" >> "$GITHUB_OUTPUT"
-          echo "server_ip=$(terraform output -raw server_ipv4)" >> "$GITHUB_OUTPUT"
+          if echo "$TF_OUTPUT_JSON" | jq -e 'has("server_ipv4")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw server_ipv4)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("public_ip")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw public_ip)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("droplet_ip")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw droplet_ip)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("default_hostname")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw default_hostname)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("fqdn")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw fqdn)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("fully_qualified_domain_name")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw fully_qualified_domain_name)" >> "$GITHUB_OUTPUT"
+          elif echo "$TF_OUTPUT_JSON" | jq -e 'has("public_ip_address")' >/dev/null; then
+            echo "server_ip=$(terraform output -raw public_ip_address)" >> "$GITHUB_OUTPUT"
+          else
+            echo "server_ip=" >> "$GITHUB_OUTPUT"
+          fi
         fi
 
     - name: remove http and https from ip if is needed
       id: remove_http_https
       shell: bash
-      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'aws_instance' }}
       env:
         SSH_HOST: ${{ steps.create_server_resource.outputs.server_ip }}
       run: |
@@ -313,7 +345,7 @@ runs:
     - name: Setup SSH
       shell: bash
       continue-on-error: true
-      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'aws_instance' }}
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key}}
@@ -331,7 +363,7 @@ runs:
     - name: Create remote directory
       shell: bash
       continue-on-error: true
-      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'aws_instance' }}
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
         SSH_PRIVATE_KEY: ${{ inputs.ssh_private_key }}
@@ -351,7 +383,7 @@ runs:
     # The extra sleep gives init.sh time to complete before the job reports success.
     - name: Make scripts be executable
       shell: bash
-      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'server' }}
+      if: ${{ inputs.destroy == 'false' && steps.create_server_resource.outcome == 'success' && inputs.type == 'aws_instance' }}
       continue-on-error: true
       env:
         SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}

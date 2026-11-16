@@ -54,19 +54,19 @@ jobs:
 
 | Input | Type | Default | Applies to | Description |
 |---|---|---|---|---|
-| `type` | string | `server` | all | Deployment type: `server`, `resource`, `docker_compose`, `docker_compose_app` (other values run Terraform + RESOURCE notify) |
+| `type` | string | `aws_instance` | all | Deployment type: `aws_instance`, `resource`, `docker_compose`, `docker_compose_app` (other values run Terraform + RESOURCE notify) |
 | `name` | string | `snow-server` | all | Snow resource name; also the first segment of `TF_STATE_KEY_PREFIX` |
 | `snow_host_url` | string | `https://api.snow-monkeys.com` | all | Snow API base URL; bare IPs get `https://` prepended during host resolution |
 | `git_type` | string | `github` | all | Git provider sent to Snow; also used in `TF_STATE_KEY_PREFIX` |
 | `provider` | string | `aws` | all | Cloud provider label sent to Snow |
-| `resource` | string | `''` | `server`, `resource`, other non-compose | Terraform module folder under `iac-terraform/v1/modules/dev/aws/`. Empty → same value as `type`. |
+| `resource` | string | `''` | terraform types | Terraform module folder under `iac-terraform/v1/modules/dev/aws/`. Empty → same value as `type`. |
 | `infra` | string | `infra` | all | Caller-repo directory copied to the remote host |
 | `host` | string | `snow-server` | `docker_compose`, `docker_compose_app` | SSH target — IP, hostname, or Snow service name (resolved via API when not an IP) |
-| `type_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written with `env_values` as `.env` and exported as `TF_VAR_*`. This includes Terraform `name` and other module variables. |
-| `state_values` | string | `''` | `server`, `resource`, other non-compose | `KEY=VALUE` lines written to `.env` and exported as `TF_VAR_*`. `region` is the S3 backend region when `s3_bucket_state` is set. |
-| `s3_bucket_state` | string | `''` | `server`, `resource`, other non-compose | S3 bucket for Terraform remote state. Empty → remove `backend.tf` and `terraform init`. |
-| `enable_generate_ssh_key` | boolean | `false` | `server`, `resource`, other non-compose | Forwarded to `server-resource` |
-| `destroy` | boolean | `false` | `server`, `resource`, other non-compose | When `true`, destroys the resource instead of creating it |
+| `type_values` | string | `''` | terraform types | `KEY=VALUE` lines written with `env_values` as `.env` and exported as `TF_VAR_*`. This includes Terraform `name` and other module variables. |
+| `state_values` | string | `''` | terraform types | `KEY=VALUE` lines written to `.env` and exported as `TF_VAR_*`. `region` is the S3 backend region when `s3_bucket_state` is set. |
+| `s3_bucket_state` | string | `''` | terraform types | S3 bucket for Terraform remote state. Empty → remove `backend.tf` and `terraform init`. |
+| `enable_generate_ssh_key` | boolean | `false` | terraform types | Forwarded to `server-resource` |
+| `destroy` | boolean | `false` | terraform types | When `true`, destroys the resource instead of creating it |
 | `environment` | string | `''` | all | GitHub environment name (optional) |
 | `expected_url` | string | `''` | `docker_compose`, `docker_compose_app` | `hostname:port` reported to Snow; hostname replaced with resolved host, port kept |
 | `health_url` | string | `''` | `docker_compose_app` | When non-empty, queues a liveness probe in Snow after APPLICATION notify |
@@ -148,8 +148,8 @@ Pass all secrets under the job `secrets:` block when calling this workflow.
 | `snow_token` | all types | Snow API Bearer token — host resolution, notify, and health |
 | `snow_github_token` | all types | GitHub token for cloning private repos on the remote host |
 | `env_values` | optional | `.env` contents written on the remote before `init.sh` runs |
-| `aws_access_key_id` | `server`, `resource`, other non-compose | AWS access key. `TF_VAR_aws_access_key_id` for the provider and `AWS_ACCESS_KEY_ID` for the S3 backend |
-| `aws_secret_access_key` | `server`, `resource`, other non-compose | AWS secret key. `TF_VAR_aws_secret_access_key` for the provider and `AWS_SECRET_ACCESS_KEY` for the S3 backend |
+| `aws_access_key_id` | terraform types | AWS access key. `TF_VAR_aws_access_key_id` for the provider and `AWS_ACCESS_KEY_ID` for the S3 backend |
+| `aws_secret_access_key` | terraform types | AWS secret key. `TF_VAR_aws_secret_access_key` for the provider and `AWS_SECRET_ACCESS_KEY` for the S3 backend |
 
 ### `env_values` format
 
@@ -165,7 +165,7 @@ PORT=3000
 
 ## Required inputs and secrets by type
 
-### `type: server` or `resource` (or other non-compose)
+### `type: aws_instance` or `resource` (or other non-compose)
 
 | | Required |
 |---|---|
@@ -195,8 +195,8 @@ Workflow-level outputs exposed to callers:
 
 | Output | Type | Set when | Source | Description |
 |---|---|---|---|---|
-| `server_ip` | string | `type: server`, `resource`, or other non-compose | Terraform / server-resource action | Public IP of the provisioned AWS server |
-| `terraform_vars` | string | `type: server`, `resource`, or other non-compose | `TF_VAR_*` on the apply step | Non-secret Terraform variables as one-line JSON |
+| `server_ip` | string | `type: aws_instance`, `resource`, or other non-compose | Terraform / server-resource action | Public IP of the provisioned AWS server |
+| `terraform_vars` | string | `type: aws_instance`, `resource`, or other non-compose | `TF_VAR_*` on the apply step | Non-secret Terraform variables as one-line JSON |
 | `address` | string | `type: docker_compose` or `docker_compose_app` | docker-compose action | SSH host used for deployment (resolved `host`) |
 | `container_name` | string | `type: docker_compose` or `docker_compose_app` | `init.sh` stdout on remote | Container name printed by caller's `infra/init.sh` |
 | `docker_output` | string | `type: docker_compose` or `docker_compose_app` | `docker logs` of that container | One-line JSON `{"container_name":"...","logs":"..."}` |
@@ -222,7 +222,7 @@ jobs:
   provision:
     uses: snow-monkeys-modules/aws-iac/.github/workflows/main.yml@main
     with:
-      type: server
+      type: aws_instance
       name: my-cluster
     secrets:
       aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -251,7 +251,7 @@ jobs:
 
 ## Quick reference matrix
 
-| Input / secret | `server` | `resource` | `docker_compose` | `docker_compose_app` |
+| Input / secret | `aws_instance` | `resource` | `docker_compose` | `docker_compose_app` |
 |---|---|---|---|---|
 | `aws_access_key_id` | ✓ | ✓ | — | — |
 | `aws_secret_access_key` | ✓ | ✓ | — | — |
@@ -269,7 +269,7 @@ jobs:
 | `destroy` | optional | optional | — | — |
 | `test_flag` | optional | optional | optional | optional |
 
-| Output | `server` | `resource` | `docker_compose` | `docker_compose_app` |
+| Output | `aws_instance` | `resource` | `docker_compose` | `docker_compose_app` |
 |---|---|---|---|---|
 | `server_ip` | ✓ | ✓ | — | — |
 | `terraform_vars` | ✓ | ✓ | — | — |

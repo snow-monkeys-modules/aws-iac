@@ -62,7 +62,7 @@ Full reference → [docs/NAMING.md](docs/NAMING.md)
 
 | `type` | What it does |
 |---|---|
-| `server` | Provisions a new AWS server via Terraform; reports `CLUSTER` to Snow |
+| `aws_instance` | Provisions a new AWS server via Terraform; reports `CLUSTER` to Snow |
 | `resource` | Same Terraform path; reports `RESOURCE` to Snow |
 | other non-compose | Same as `resource` (empty `resource` → copies `type`) |
 | `docker_compose` | Deploys a Docker Compose service to an existing host |
@@ -76,7 +76,7 @@ Full reference → [docs/INPUTS_OUTPUTS.md](docs/INPUTS_OUTPUTS.md)
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `type` | No | `server` | Deployment type: `server`, `resource`, `docker_compose`, or `docker_compose_app` |
+| `type` | No | `aws_instance` | Deployment type: `aws_instance`, `resource`, `docker_compose`, or `docker_compose_app` |
 | `name` | No | `snow-server` | Resource name used for identification in Snow |
 | `host` | No | `snow-server` | Target host — IP, hostname, or Snow service name (`docker_compose` / `docker_compose_app` only) |
 | `snow_host_url` | No | `https://api.snow-monkeys.com` | Base URL of the Snow API; bare IPs get `https://` prepended before host resolution |
@@ -121,8 +121,8 @@ Full reference → [docs/INPUTS_OUTPUTS.md](docs/INPUTS_OUTPUTS.md)
 |---|---|
 | `ssh_public_key` | SSH public key added to the remote server |
 | `ssh_private_key` | SSH private key used to connect (ed25519) |
-| `aws_access_key_id` | AWS access key id (only for `type: server`, `resource`, or other non-compose) |
-| `aws_secret_access_key` | AWS secret access key (only for `type: server`, `resource`, or other non-compose) |
+| `aws_access_key_id` | AWS access key id (only for `type: aws_instance`, `resource`, or other non-compose) |
+| `aws_secret_access_key` | AWS secret access key (only for `type: aws_instance`, `resource`, or other non-compose) |
 | `snow_token` | Snow API Bearer token (host resolution + notify/health via `snow-iac`) |
 | `snow_github_token` | GitHub token for cloning private repos on the remote host |
 | `env_values` | `.env` contents written on the remote before `init.sh` runs |
@@ -143,8 +143,8 @@ Full reference → [docs/INPUTS_OUTPUTS.md](docs/INPUTS_OUTPUTS.md)
 
 | Output | Description |
 |---|---|
-| `server_ip` | Public IP of the provisioned server (`type: server`, `resource`, or other non-compose) |
-| `terraform_vars` | Non-secret Terraform variables as JSON (`type: server`, `resource`, or other non-compose) |
+| `server_ip` | Public IP of the provisioned server (`type: aws_instance`, `resource`, or other non-compose) |
+| `terraform_vars` | Non-secret Terraform variables as JSON (`type: aws_instance`, `resource`, or other non-compose) |
 | `address` | Resolved host address from `docker_compose` or `docker_compose_app` deployment |
 | `container_name` | Container name returned by `init.sh` on the remote host |
 | `docker_output` | Docker logs from the deployed container, as JSON (`type: docker_compose` or `docker_compose_app`) |
@@ -158,7 +158,7 @@ AWS instance type, AMI, and region are **not** workflow inputs. Pass them as `ty
 
 ```yaml
     with:
-      type: server
+      type: aws_instance
       type_values: |
         instance_type=t3.micro
         region=us-east-1

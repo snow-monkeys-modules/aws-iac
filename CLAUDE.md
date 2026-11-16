@@ -45,7 +45,7 @@ Do not rename Terraform or SSH path conventions.
 
 | `type` | Action used | What it does |
 |---|---|---|
-| `server` | `actions/server-resource` | Provisions an AWS VM via Terraform; reports `CLUSTER` to Snow |
+| `aws_instance` | `actions/server-resource` | Provisions an AWS VM via Terraform; reports `CLUSTER` to Snow |
 | `resource` | `actions/server-resource` | Same Terraform path; reports `RESOURCE` to Snow |
 | other non-compose | `actions/server-resource` | Same as `resource` (empty `resource` → copies `type`) |
 | `docker_compose` | `actions/docker-compose` | Deploys a Docker Compose service to an existing host |
@@ -78,8 +78,8 @@ Callers receive these outputs from `main.yml`:
 
 | Output | Set when |
 |---|---|
-| `server_ip` | `type: server`, `resource`, or other non-compose |
-| `terraform_vars` | `type: server`, `resource`, or other non-compose |
+| `server_ip` | `type: aws_instance`, `resource`, or other non-compose |
+| `terraform_vars` | `type: aws_instance`, `resource`, or other non-compose |
 | `address` | `type: docker_compose` or `docker_compose_app` |
 | `container_name` | `type: docker_compose` or `docker_compose_app` |
 | `docker_output` | `type: docker_compose` or `docker_compose_app` |
@@ -94,7 +94,7 @@ jobs:
   deploy:
     uses: snow-monkeys-modules/aws-iac/.github/workflows/main.yml@main
     with:
-      type: docker_compose_app       # server | resource | docker_compose | docker_compose_app
+      type: docker_compose_app       # aws_instance | resource | docker_compose | docker_compose_app
       name: my-service               # Snow resource name
       host: my-server                # IP, hostname, or Snow service name
       snow_host_url: https://snow.internal
@@ -112,7 +112,7 @@ For server provisioning also pass:
 
 ```yaml
     with:
-      type: server
+      type: aws_instance
       type_values: |
         instance_type=t3.micro
         region=us-east-1
